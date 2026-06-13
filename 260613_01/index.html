@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>급식 알리미 - 우리 학교 오늘의 급식</title>
+  
+  <!-- Noto Sans KR & Outfit Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <i data-lucide="utensils-cross"></i>
+        </div>
+        <div class="logo-text">
+          <h1>급식알리미</h1>
+          <p>Meal & Allergy Guide</p>
+        </div>
+      </div>
+      <div class="header-status" id="header-school-status">
+        <span class="status-badge pulse">학교를 선택해 주세요</span>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="app-tabs">
+      <button class="tab-btn active" id="btn-meal-tab" onclick="switchTab('meal')">
+        <i data-lucide="calendar-days"></i>
+        <span>급식 정보</span>
+      </button>
+      <button class="tab-btn" id="btn-allergy-tab" onclick="switchTab('allergy')">
+        <i data-lucide="shield-alert"></i>
+        <span>알러지 설정</span>
+        <span class="allergy-count-badge" id="allergy-badge" style="display: none;">0</span>
+      </button>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="app-main">
+      
+      <!-- TAB 1: 급식 정보 조회 -->
+      <section id="meal-tab" class="tab-content active">
+        <!-- 학교 검색 섹션 -->
+        <div class="card search-card">
+          <div class="search-title">
+            <i data-lucide="school"></i>
+            <h2>학교 검색</h2>
+          </div>
+          <form id="school-search-form" class="search-form" onsubmit="searchSchool(event)">
+            <div class="input-wrapper">
+              <i data-lucide="search" class="search-icon"></i>
+              <input type="text" id="school-name-input" placeholder="학교 이름을 입력하세요 (예: 서울고, 경기고)" required autocomplete="off">
+              <button type="button" id="clear-search-btn" class="clear-btn" style="display: none;" onclick="clearSearchInput()">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            <button type="submit" class="primary-btn btn-search">
+              <span>검색</span>
+            </button>
+          </form>
+          
+          <!-- 검색 결과 목록 -->
+          <div id="search-results" class="search-results" style="display: none;">
+            <ul id="search-results-list"></ul>
+          </div>
+        </div>
+
+        <!-- 날짜 및 급식 내용 표시 섹션 -->
+        <div id="meal-display-section" style="display: none;">
+          <!-- 날짜 네비게이터 -->
+          <div class="date-navigator">
+            <button class="date-arrow-btn" onclick="changeDate(-1)" title="이전 날">
+              <i data-lucide="chevron-left"></i>
+            </button>
+            <div class="date-display-wrapper">
+              <label for="meal-date-picker" class="date-picker-label">
+                <span id="date-text-display">2026년 06월 13일 (토)</span>
+                <i data-lucide="calendar" class="calendar-icon"></i>
+              </label>
+              <input type="date" id="meal-date-picker" onchange="onDatePickerChange(this.value)">
+            </div>
+            <button class="date-arrow-btn" onclick="changeDate(1)" title="다음 날">
+              <i data-lucide="chevron-right"></i>
+            </button>
+            <button class="today-btn" onclick="goToToday()">오늘</button>
+          </div>
+
+          <!-- 알러지 경고 안내 바 (알러지 걸린 음식 존재 시 노출) -->
+          <div class="allergy-warning-bar" id="allergy-warning-alert" style="display: none;">
+            <i data-lucide="alert-triangle" class="warning-icon"></i>
+            <span id="allergy-warning-text">오늘의 식단에 사용자가 등록한 알레르기 유발 성분이 포함되어 있습니다!</span>
+          </div>
+
+          <!-- 급식 카드 그리드 (조식, 중식, 석식) -->
+          <div class="meals-grid" id="meals-container">
+            <!-- Loading Indicator -->
+            <div class="loading-state" id="meal-loading" style="display: none;">
+              <div class="spinner"></div>
+              <p>급식 정보를 불러오는 중입니다...</p>
+            </div>
+            
+            <!-- Error or Empty State -->
+            <div class="empty-state" id="meal-empty" style="display: none;">
+              <i data-lucide="utensils"></i>
+              <p id="meal-empty-message">해당 날짜에 등록된 급식 정보가 없습니다.</p>
+            </div>
+
+            <!-- 급식 내용이 주입될 카드 영역 -->
+            <div class="meal-card" id="meal-breakfast" style="display: none;">
+              <div class="meal-card-header breakfast">
+                <div class="meal-type-title">
+                  <i data-lucide="coffee"></i>
+                  <h3>아침 (조식)</h3>
+                </div>
+                <span class="calorie-badge" id="breakfast-calories">- kcal</span>
+              </div>
+              <div class="meal-card-body">
+                <ul class="meal-menu-list" id="breakfast-menu-list"></ul>
+              </div>
+            </div>
+
+            <div class="meal-card" id="meal-lunch" style="display: none;">
+              <div class="meal-card-header lunch">
+                <div class="meal-type-title">
+                  <i data-lucide="sun"></i>
+                  <h3>점심 (중식)</h3>
+                </div>
+                <span class="calorie-badge" id="lunch-calories">- kcal</span>
+              </div>
+              <div class="meal-card-body">
+                <ul class="meal-menu-list" id="lunch-menu-list"></ul>
+              </div>
+            </div>
+
+            <div class="meal-card" id="meal-dinner" style="display: none;">
+              <div class="meal-card-header dinner">
+                <div class="meal-type-title">
+                  <i data-lucide="moon"></i>
+                  <h3>저녁 (석식)</h3>
+                </div>
+                <span class="calorie-badge" id="dinner-calories">- kcal</span>
+              </div>
+              <div class="meal-card-body">
+                <ul class="meal-menu-list" id="dinner-menu-list"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 학교 미선택 시 나타나는 화면 -->
+        <div class="empty-school-state" id="empty-school-placeholder">
+          <i data-lucide="graduation-cap"></i>
+          <h3>조회할 학교를 검색해 주세요</h3>
+          <p>상단의 학교 검색창에 재학 중이거나 관심 있는 학교명을 입력하면 급식 정보를 바로 조회할 수 있습니다.</p>
+        </div>
+      </section>
+      
+      <!-- TAB 2: 알러지 설정 -->
+      <section id="allergy-tab" class="tab-content">
+        <div class="card allergy-card">
+          <div class="allergy-header-container">
+            <div class="allergy-title">
+              <i data-lucide="shield-alert"></i>
+              <h2>알러지 설정</h2>
+              <p>본인의 알러지 유발 성분을 선택하세요. 급식 정보 조회 시 해당 성분이 포함된 식단이 빨간색으로 표시됩니다.</p>
+            </div>
+            <div class="allergy-action-btns">
+              <button class="secondary-btn btn-sm" onclick="toggleAllAllergies(true)">전체 선택</button>
+              <button class="secondary-btn btn-sm" onclick="toggleAllAllergies(false)">전체 해제</button>
+            </div>
+          </div>
+
+          <div class="allergy-grid" id="allergy-selection-grid">
+            <!-- JavaScript에서 동적으로 생성 예정 -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>© 2026 급식알리미. Data powered by <a href="https://open.neis.go.kr" target="_blank" rel="noopener noreferrer">교육부 나이스 Open API</a></p>
+    </footer>
+  </div>
+
+  <!-- App Script -->
+  <script src="app.js"></script>
+  <script>
+    // Initialize Lucide icons
+    lucide.createIcons();
+  </script>
+</body>
+</html>
